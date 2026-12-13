@@ -1,0 +1,34 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { getNeonAuth } from "@/lib/auth/server";
+
+const PROTECTED_PREFIXES = ["/lab"];
+
+function isProtectedPath(pathname: string): boolean {
+  return PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+export async function proxy(request: NextRequest) {
+  const hasSessionVerifier = request.nextUrl.searchParams.has(
+    "neon_auth_session_verifier"
+  );
+  const requiresSession = isProtectedPath(request.nextUrl.pathname);
+
+  if (!hasSessionVerifier && !requiresSession) {
+    return NextResponse.next();
+  }
+
+  const auth = getNeonAuth();
+  if (!auth) {
+    return NextResponse.next();
+  }
+
+  return auth.middleware({ loginUrl: "/auth" })(request);
+}
+
+export const config = {
+  matcher: [
+    "/((?!api/auth|_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+  ],
+};
